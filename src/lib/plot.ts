@@ -1,0 +1,152 @@
+// Lienzo con escalas lineales y ejes discretos. Sin dependencias.
+
+export const C = {
+  ink: "#1c1b19",
+  mute: "#8a877f",
+  grid: "#ebe8e1",
+  axis: "#c9c5bb",
+  blue: "#1f6fb2",
+  red: "#d23a2f",
+  orange: "#e8891c",
+  lilac: "#8e6bbf",
+  green: "#2e8b57",
+  band: "#eef3f9",
+};
+
+export const FONT = '11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+
+export function niceTicks(a: number, b: number, target = 7) {
+  const span = b - a;
+  if (!(span > 0)) return [a];
+  const raw = span / target;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10) * mag;
+  const out: number[] = [];
+  for (let v = Math.ceil(a / step) * step; v <= b + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : v);
+  return out;
+}
+
+export const fmt = (v: number, d = 2) => {
+  if (!Number.isFinite(v)) return "∞";
+  const s = v.toFixed(d);
+  return s.includes(".") ? s.replace(/\.?0+$/, "") : s;
+};
+
+export class Plot {
+  ctx: CanvasRenderingContext2D;
+  w = 0;
+  h = 0;
+  pad = { l: 40, r: 14, t: 14, b: 24 };
+  x0 = 0;
+  x1 = 1;
+  y0 = 0;
+  y1 = 1;
+
+  constructor(public canvas: HTMLCanvasElement) {
+    this.ctx = canvas.getContext("2d")!;
+  }
+
+  resize() {
+    const r = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    this.w = r.width;
+    this.h = r.height;
+    this.canvas.width = Math.round(r.width * dpr);
+    this.canvas.height = Math.round(r.height * dpr);
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  domain(x0: number, x1: number, y0: number, y1: number) {
+    Object.assign(this, { x0, x1, y0, y1 });
+  }
+
+  get left() { return this.pad.l; }
+  get right() { return this.w - this.pad.r; }
+  get top() { return this.pad.t; }
+  get bottom() { return this.h - this.pad.b; }
+
+  X = (v: number) => this.left + ((v - this.x0) / (this.x1 - this.x0)) * (this.right - this.left);
+  Y = (v: number) => this.bottom - ((v - this.y0) / (this.y1 - this.y0)) * (this.bottom - this.top);
+  invX = (px: number) => this.x0 + ((px - this.left) / (this.right - this.left)) * (this.x1 - this.x0);
+
+  clear() {
+    this.ctx.clearRect(0, 0, this.w, this.h);
+  }
+
+  clipPlot() {
+    const c = this.ctx;
+    c.beginPath();
+    c.rect(this.left, this.top - 6, this.right - this.left, this.bottom - this.top + 6);
+    c.clip();
+  }
+
+  grid(opts: { xUnit?: string; yTicks?: boolean } = {}) {
+    const c = this.ctx;
+    c.save();
+    c.font = FONT;
+    c.lineWidth = 1;
+    const xt = niceTicks(this.x0, this.x1, Math.max(4, Math.floor((this.right - this.left) / 80)));
+    c.strokeStyle = C.grid;
+    c.fillStyle = C.mute;
+    c.textAlign = "center";
+    c.textBaseline = "top";
+    const unitW = opts.xUnit ? c.measureText(opts.xUnit).width + 14 : 0;
+    for (const v of xt) {
+      const x = Math.round(this.X(v)) + 0.5;
+      c.beginPath();
+      c.moveTo(x, this.top);
+      c.lineTo(x, this.bottom);
+      c.stroke();
+      const label = fmt(v);
+      // Sin etiqueta si pisaría la unidad, al final del eje.
+      if (x + c.measureText(label).width / 2 > this.right - unitW) continue;
+      c.fillText(label, x, this.bottom + 6);
+    }
+    if (opts.xUnit) {
+      c.textAlign = "right";
+      c.fillText(opts.xUnit, this.right, this.bottom + 6 + 0);
+    }
+    if (opts.yTicks) {
+      const yt = niceTicks(this.y0, this.y1, Math.max(3, Math.floor((this.bottom - this.top) / 50)));
+      c.textAlign = "right";
+      c.textBaseline = "middle";
+      for (const v of yt) {
+        const y = Math.round(this.Y(v)) + 0.5;
+        c.beginPath();
+        c.moveTo(this.left, y);
+        c.lineTo(this.right, y);
+        c.stroke();
+        c.fillText(fmt(v), this.left - 8, y);
+      }
+    }
+    // Eje horizontal en y = 0 (o en el borde inferior).
+    const y0 = this.y0 <= 0 && this.y1 >= 0 ? Math.round(this.Y(0)) + 0.5 : Math.round(this.bottom) + 0.5;
+    c.strokeStyle = C.axis;
+    c.beginPath();
+    c.moveTo(this.left, y0);
+    c.lineTo(this.right, y0);
+    c.stroke();
+    c.restore();
+  }
+
+  path(xs: ArrayLike<number>, ys: ArrayLike<number>) {
+    const c = this.ctx;
+    c.beginPath();
+    for (let i = 0; i < xs.length; i++) {
+      const x = this.X(xs[i]);
+      const y = this.Y(ys[i]);
+      i ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+  }
+
+  /** Área entre la curva y la línea base. */
+  area(xs: ArrayLike<number>, ys: ArrayLike<number>, base = 0) {
+    const c = this.ctx;
+    c.beginPath();
+    c.moveTo(this.X(xs[0]), this.Y(base));
+    for (let i = 0; i < xs.length; i++) c.lineTo(this.X(xs[i]), this.Y(ys[i]));
+    c.lineTo(this.X(xs[xs.length - 1]), this.Y(base));
+    c.closePath();
+  }
+}

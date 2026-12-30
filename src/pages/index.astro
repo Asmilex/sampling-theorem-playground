@@ -1,0 +1,71 @@
+---
+import "../styles/global.css";
+---
+
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 8h2V3h2v10h2V6h2v4h2V5h2v6h2' fill='none' stroke='%23d23a2f' stroke-width='1.6'/></svg>" />
+    <title>Muestreo</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <div class="brand">muestreo</div>
+        <div class="readouts" id="readouts"></div>
+        <div class="chip" id="chip"></div>
+      </header>
+
+      <nav class="atlas" id="atlas"></nav>
+
+      <main class="stage">
+        <section class="panel">
+          <div class="bar">
+            <span class="tag">f(t)</span>
+            <div class="toggles" id="layers"></div>
+            <div class="seg" id="method"></div>
+          </div>
+          <canvas id="cv-time"></canvas>
+        </section>
+        <section class="panel">
+          <div class="bar">
+            <span class="tag">|F(ν)|</span>
+            <div class="toggles" id="flayers"></div>
+          </div>
+          <canvas id="cv-freq"></canvas>
+        </section>
+      </main>
+
+      <aside class="side">
+        <div class="block fs">
+          <div class="big">
+            <span class="sym">f<sub>s</sub></span>
+            <output id="fs-out"></output>
+            <span class="unit">Hz</span>
+          </div>
+          <input type="range" id="fs" min="0" max="1000" step="1" />
+          <div class="row">
+            <button id="snap" title="fs = 2W">2W</button>
+            <button id="half" title="fs ÷ 2">÷2</button>
+            <button id="dbl" title="fs × 2">×2</button>
+            <button id="sweep" class="icon" title="barrido">
+              <svg viewBox="0 0 16 16"><path d="M3 2.5v11l10-5.5z" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="block" id="params"></div>
+
+        <div class="block audio">
+          <button id="play-orig" title="original"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" /></svg> f</button>
+          <button id="play-rec" title="reconstruida"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" /></svg> f̃</button>
+        </div>
+      </aside>
+    </div>
+
+    <script>
+      import "../scripts/app.ts";
+    </script>
+  </body>
+</html>
