@@ -8,7 +8,7 @@
 // Un único contexto WebGL compartido: dither(canvas) lee el lienzo 2D, lo procesa en la
 // GPU y lo vuelve a pintar encima.
 
-import { PALETTE } from "./plot";
+import { PALETTE, rgb } from "./palette";
 
 const VERT = `
 attribute vec2 p;
@@ -82,9 +82,9 @@ function init() {
   ])
     gl.texParameteri(gl.TEXTURE_2D, k, v);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
-  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-  gl.uniform3fv(gl.getUniformLocation(prog, "paper"), rgb(PALETTE.paper));
-  gl.uniform3fv(gl.getUniformLocation(prog, "ink"), [...rgb(PALETTE.ink), ...rgb(PALETTE.f), ...rgb(PALETTE.F)]);
+  const unit = (h: string) => rgb(h).map((v) => v / 255);
+  gl.uniform3fv(gl.getUniformLocation(prog, "paper"), unit(PALETTE.paper));
+  gl.uniform3fv(gl.getUniformLocation(prog, "ink"), [...unit(PALETTE.ink), ...unit(PALETTE.f), ...unit(PALETTE.F)]);
   return true;
 }
 

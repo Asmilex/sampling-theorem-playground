@@ -6,16 +6,10 @@
 }
 
 /* Ventanas al estilo de Pulp (el editor de Playdate), en papel y tinta. El color se reserva
-   para la señal (naranja) y su transformada (azul, el complementario). */
+   para la señal y su transformada. Los colores (--bg, --paper, --ink, --f, --F y los
+   tramados --d25, --d12) se generan desde src/lib/palette.ts y se inyectan en <head>. */
 :root {
-  --bg: #e4e1d9;
-  --ink: #1c1b18;
-  --paper: #f2f0ea;
-  --f: #ff5b14;
-  --F: #1f5cff;
   --mono: "Departure Mono", ui-monospace, monospace;
-  --d25: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%231c1b18'/%3E%3C/svg%3E");
-  --d12: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%231c1b18'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%231c1b18'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; }

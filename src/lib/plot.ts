@@ -2,48 +2,19 @@
 
 import { dither } from "./dither";
 
-// Paleta de cuatro tintas. Todo es papel o tinta salvo la señal (naranja) y su transformada
-// (azul, el complementario). El shader de dither.ts cuantiza cada lienzo a esta paleta.
-export const PALETTE = {
-  paper: "#f2f0ea",
-  ink: "#1c1b18",
-  f: "#ff5b14",
-  F: "#1f5cff",
-} as const;
+import { PALETTE, alpha } from "./palette";
+export { alpha };
 
+/** Colores de los lienzos, derivados de la paleta (src/lib/palette.ts). */
 export const C = {
   ink: PALETTE.ink,
   paper: PALETTE.paper,
   f: PALETTE.f,
   F: PALETTE.F,
   mute: PALETTE.ink,
-  grid: "rgba(28,27,24,0.45)",
+  grid: alpha(PALETTE.ink, 0.45),
   axis: PALETTE.ink,
 };
-
-/** Color con transparencia: el shader lo convierte en tramado de esa densidad. */
-export const alpha = (hex: string, a: number) =>
-  `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
-
-/** Patrones de tramado: '#' es tinta y '.' es papel. */
-export const DITHER = {
-  d12: ["#...", "....", "..#.", "...."],
-  d25: ["#.", ".."],
-  d50: ["#.", ".#"],
-  d50b: [".#", "#."],
-  d75: ["##", "#."],
-  hatch: ["#...", ".#..", "..#.", "...#"],
-  vline: ["#.", "#."],
-} as const;
-
-export function pattern(ctx: CanvasRenderingContext2D, rows: readonly string[]) {
-  const cv = document.createElement("canvas");
-  cv.width = rows[0].length;
-  cv.height = rows.length;
-  const c = cv.getContext("2d")!;
-  rows.forEach((r, y) => [...r].forEach((ch, x) => ch === "#" && c.fillRect(x, y, 1, 1)));
-  return ctx.createPattern(cv, "repeat")!;
-}
 
 export const FONT = '11px "Departure Mono", ui-monospace, monospace';
 

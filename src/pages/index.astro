@@ -1,12 +1,14 @@
 ---
 import "../styles/global.css";
+import { cssVars, favicon } from "../lib/palette";
 ---
 
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 8h2V3h2v10h2V6h2v4h2V5h2v6h2' fill='none' stroke='%23ff5b14' stroke-width='1.6'/></svg>" />
+    <link rel="icon" href={favicon()} />
+    <Fragment set:html={`<style>${cssVars()}</style>`} />
     <title>The Nyquist–Shannon Theorem</title>
   </head>
   <body>
