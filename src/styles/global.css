@@ -258,6 +258,28 @@ textarea.bad { background: var(--paper) var(--d25); }
 
 .audio { display: flex; gap: 6px; }
 
+/* Atajos: teclas como botones de 1 bit. */
+.keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  align-items: center;
+  margin: 0;
+}
+.keys dt { display: flex; gap: 3px; }
+.keys dd { margin: 0; text-align: right; }
+kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--ink);
+  box-shadow: 1px 1px 0 var(--ink);
+  background: var(--paper);
+  font: inherit;
+  line-height: 15px;
+  text-align: center;
+}
+
 /* ── Sliders de 1 bit: pista tramada, recorrido sólido y tirador cuadrado ── */
 input[type="range"] {
   -webkit-appearance: none;
