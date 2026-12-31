@@ -167,9 +167,8 @@ function drawTime() {
         c.lineTo(x, y);
         c.stroke();
       }
-      c.beginPath();
-      c.arc(x, y, dense ? 1.4 : 3, 0, 2 * Math.PI);
-      c.fill();
+      const r = dense ? 1.5 : 3;
+      c.fillRect(Math.round(x - r), Math.round(y - r), 2 * r, 2 * r);
     }
   }
   c.restore();
@@ -270,9 +269,7 @@ function drawFreq() {
       c.moveTo(x, yBase);
       c.lineTo(x, y);
       c.stroke();
-      c.beginPath();
-      c.arc(x, y, 3.2, 0, 2 * Math.PI);
-      c.fill();
+      c.fillRect(Math.round(x - 3), Math.round(y - 3), 6, 6);
     };
     for (const l of spec.lines) {
       const a = tr(l.a / ext.max);
@@ -327,10 +324,9 @@ function drawFreq() {
     c.lineTo(x, p.bottom);
     c.stroke();
     c.fillStyle = C.red;
-    c.beginPath();
-    c.arc(x, p.top - 4, hoverHandle === s ? 6 : 4.5, 0, 2 * Math.PI);
-    c.fill();
-    c.fillText(s < 0 ? "−fs/2" : "fs/2", x, p.top - 12);
+    const r = hoverHandle === s ? 6 : 4;
+    c.fillRect(Math.round(x - r), Math.round(p.top - 4 - r), 2 * r, 2 * r);
+    c.fillText(s < 0 ? "−fs/2" : "fs/2", x, p.top - 13);
   }
   c.restore();
 }
@@ -345,13 +341,13 @@ function updateReadouts() {
   const W = built.band;
   const need = 2 * bandEff();
   readouts.innerHTML =
-    `<span>T<sub>s</sub><b>${fmt(1 / state.fs, 3)} s</b></span>` +
-    `<span>f<sub>s</sub>/2<b>${fmt(state.fs / 2)} Hz</b></span>` +
+    `<span>Ts<b>${fmt(1 / state.fs, 3)} s</b></span>` +
+    `<span>fs/2<b>${fmt(state.fs / 2)} Hz</b></span>` +
     `<span>2W<b>${W === null ? "∞" : fmt(need) + " Hz"}</b></span>` +
     `<span>ε<b>${fmt(100 * lastErr, lastErr < 0.01 ? 2 : 1)} %</b></span>`;
   if (W === null) {
     chip.className = "chip inf";
-    chip.textContent = "banda ∞";
+    chip.textContent = "band ∞";
   } else {
     const strict = spec.kind === "lines";
     const ok = strict ? state.fs > need + 1e-9 : state.fs >= need - 1e-9;
@@ -497,7 +493,7 @@ function buildParams() {
       const dice = document.createElement("button");
       dice.innerHTML =
         '<svg viewBox="0 0 16 16"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="5.2" cy="5.2" r="1.3"/><circle cx="10.8" cy="10.8" r="1.3"/><circle cx="8" cy="8" r="1.3"/></svg>';
-      dice.title = "aleatoria";
+      dice.title = "random";
       dice.onclick = () => {
         inp.value = String(1 + Math.floor(Math.random() * pd.max));
         inp.dispatchEvent(new Event("input"));
@@ -541,19 +537,19 @@ const initToggles = () => {
 buildToggles($("layers"), state.layers, [
   ["orig", "f", C.blue],
   ["samples", "f(n/fs)", C.red],
-  ["recon", "f̃", C.orange],
+  ["recon", "rec", C.orange],
   ["atoms", "sinc", C.lilac],
-  ["error", "f − f̃", "rgba(210,58,47,0.5)"],
+  ["error", "f − rec", "rgba(210,58,47,0.5)"],
 ]);
 buildToggles($("flayers"), state.flayers, [
-  ["copies", "copias", C.lilac],
+  ["copies", "copies", C.lilac],
   ["alias", "aliasing", C.red],
   ["log", "dB", C.ink],
 ]);
 };
 
 const methodEl = $("method");
-for (const [m, label] of [["sinc", "sinc"], ["lin", "lineal"], ["zoh", "escalón"]] as [Method, string][]) {
+for (const [m, label] of [["sinc", "sinc"], ["lin", "linear"], ["zoh", "hold"]] as [Method, string][]) {
   const b = document.createElement("button");
   b.textContent = label;
   b.dataset.m = m;

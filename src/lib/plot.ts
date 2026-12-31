@@ -13,7 +13,7 @@ export const C = {
   band: "#eef3f9",
 };
 
-export const FONT = '11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+export const FONT = '11px "Departure Mono", ui-monospace, monospace';
 
 export function niceTicks(a: number, b: number, target = 7) {
   const span = b - a;

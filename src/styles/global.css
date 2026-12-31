@@ -1,3 +1,10 @@
+/* Departure Mono, instalada en el sistema (brew: font-departure-mono; nix: departure-mono).
+   Es una fuente de píxel: nítida a 11 px y múltiplos (22, 33), y con un solo peso. */
+@font-face {
+  font-family: "Departure Mono";
+  src: local("Departure Mono"), local("DepartureMono-Regular");
+}
+
 :root {
   --bg: #f6f5f1;
   --panel: #ffffff;
@@ -11,9 +18,9 @@
   --lilac: #8e6bbf;
   --green: #2e8b57;
   --amber: #b7791f;
-  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --r: 8px;
+  --mono: "Departure Mono", ui-monospace, monospace;
+  --sans: var(--mono);
+  --r: 0;
 }
 
 * { box-sizing: border-box; }
@@ -23,7 +30,8 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font: 13px/1.4 var(--sans);
+  font: 11px/1.5 var(--sans);
+  font-synthesis: none;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -52,7 +60,7 @@ button {
   padding: 0 4px;
 }
 .brand {
-  font: 600 14px/1 var(--mono);
+  font: 11px/1 var(--mono);
   letter-spacing: 0.02em;
 }
 .brand::before {
@@ -61,7 +69,7 @@ button {
   width: 8px;
   height: 8px;
   margin-right: 8px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--red);
   vertical-align: 1px;
 }
@@ -69,18 +77,18 @@ button {
   display: flex;
   gap: 18px;
   margin-left: auto;
-  font: 12px/1 var(--mono);
+  font: 11px/1 var(--mono);
   color: var(--mute);
 }
 .readouts b {
-  font-weight: 500;
+  
   color: var(--ink);
   margin-left: 6px;
 }
 .chip {
-  font: 500 11px/1 var(--mono);
+  font: 11px/1 var(--mono);
   padding: 6px 10px;
-  border-radius: 99px;
+  border-radius: 0;
   letter-spacing: 0.03em;
   min-width: 96px;
   text-align: center;
@@ -113,7 +121,7 @@ button {
 .card:hover { border-color: #cfcbc1; }
 .card.on {
   border-color: var(--ink);
-  box-shadow: 0 1px 0 var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
 }
 .card canvas {
   display: block;
@@ -125,10 +133,10 @@ button {
   justify-content: space-between;
   align-items: baseline;
   margin-top: 4px;
-  font-size: 12px;
+  font-size: 11px;
 }
 .card .badge {
-  font: 10px/1 var(--mono);
+  font: 11px/1 var(--mono);
   color: var(--mute);
 }
 
@@ -172,36 +180,36 @@ button {
   gap: 6px;
   padding: 4px 8px;
   border: 1px solid transparent;
-  border-radius: 99px;
+  border-radius: 0;
   background: none;
   font: 11px/1 var(--mono);
   color: var(--mute);
 }
 .toggles button i {
-  width: 10px;
-  height: 3px;
-  border-radius: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 0;
   background: currentColor;
 }
-.toggles button.on { color: var(--ink); background: var(--soft); }
+.toggles button.on { color: var(--ink); background: var(--soft); border-color: var(--line); }
 .toggles button.on i { background: var(--c); }
 
 .seg {
   display: flex;
   margin-left: auto;
   background: var(--soft);
-  border-radius: 99px;
+  border-radius: 0;
   padding: 2px;
 }
 .seg button {
   padding: 4px 10px;
   border: 0;
-  border-radius: 99px;
+  border-radius: 0;
   background: none;
   font: 11px/1 var(--mono);
   color: var(--mute);
 }
-.seg button.on { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px #0001; }
+.seg button.on { background: var(--ink); color: var(--panel); }
 
 /* ── Controles ── */
 .side {
@@ -225,8 +233,8 @@ button {
   gap: 8px;
   font-family: var(--mono);
 }
-.fs .sym { font-size: 15px; color: var(--red); }
-.fs output { font-size: 30px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.fs .sym { font-size: 22px; color: var(--red); }
+.fs output { font-size: 33px; font-variant-numeric: tabular-nums; }
 .fs .unit { color: var(--mute); }
 .row { display: flex; gap: 6px; margin-top: 10px; }
 .row button, .audio button {
@@ -237,11 +245,12 @@ button {
   gap: 6px;
   height: 28px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--panel);
   font: 11px/1 var(--mono);
 }
 .row button:hover, .audio button:hover { background: var(--soft); }
+.row button:active, .audio button:active { transform: translate(1px, 1px); }
 button svg { width: 11px; height: 11px; fill: currentColor; }
 button.active { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 button.active:hover { background: var(--ink); }
@@ -275,9 +284,9 @@ textarea {
   resize: vertical;
   padding: 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--bg);
-  font: 12px/1.45 var(--mono);
+  font: 11px/1.5 var(--mono);
   color: var(--ink);
   outline: none;
 }
@@ -296,25 +305,25 @@ input[type="range"] {
   margin: 0;
 }
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 3px;
-  border-radius: 2px;
+  height: 4px;
+  border-radius: 0;
   background: linear-gradient(to right, var(--ink) var(--p, 50%), var(--line) var(--p, 50%));
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -5.5px;
-  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 0;
   background: var(--panel);
   border: 2px solid var(--ink);
 }
-input[type="range"]::-moz-range-track { height: 3px; border-radius: 2px; background: var(--line); }
-input[type="range"]::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--ink); }
+input[type="range"]::-moz-range-track { height: 4px; border-radius: 0; background: var(--line); }
+input[type="range"]::-moz-range-progress { height: 4px; border-radius: 0; background: var(--ink); }
 input[type="range"]::-moz-range-thumb {
   width: 10px;
   height: 10px;
-  border-radius: 50%;
+  border-radius: 0;
   background: var(--panel);
   border: 2px solid var(--ink);
 }

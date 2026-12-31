@@ -63,7 +63,7 @@ function bspline3(x: number) {
 export const SIGNALS: SignalDef[] = [
   {
     id: "tonos",
-    name: "Tonos",
+    name: "Tones",
     view: 1.5,
     params: [
       { key: "f1", label: "f₁", min: 0.1, max: 20, step: 0.05, value: 3, unit: "Hz" },
@@ -78,12 +78,12 @@ export const SIGNALS: SignalDef[] = [
   },
   {
     id: "modulada",
-    name: "Modulada",
+    name: "AM",
     view: 1.5,
     params: [
-      { key: "fc", label: "portadora", min: 0.5, max: 20, step: 0.05, value: 6, unit: "Hz" },
-      { key: "fm", label: "moduladora", min: 0.1, max: 5, step: 0.05, value: 1, unit: "Hz" },
-      { key: "m", label: "índice", min: 0, max: 1, step: 0.01, value: 0.8 },
+      { key: "fc", label: "carrier", min: 0.5, max: 20, step: 0.05, value: 6, unit: "Hz" },
+      { key: "fm", label: "modulator", min: 0.1, max: 5, step: 0.05, value: 1, unit: "Hz" },
+      { key: "m", label: "index", min: 0, max: 1, step: 0.01, value: 0.8 },
     ],
     make: ({ fc, fm, m }: P) => ({
       f: (t) => (1 + m * Math.cos(TAU * fm * t)) * Math.cos(TAU * fc * t),
@@ -100,11 +100,11 @@ export const SIGNALS: SignalDef[] = [
   },
   {
     id: "cuadrada",
-    name: "Cuadrada",
+    name: "Square",
     view: 1.5,
     params: [
       { key: "f0", label: "f₀", min: 0.1, max: 8, step: 0.05, value: 1.2, unit: "Hz" },
-      { key: "N", label: "armónicos", min: 1, max: 41, step: 2, value: 9 },
+      { key: "N", label: "harmonics", min: 1, max: 41, step: 2, value: 9 },
     ],
     make: ({ f0, N }: P) => {
       const ks: number[] = [];
@@ -118,7 +118,7 @@ export const SIGNALS: SignalDef[] = [
   },
   {
     id: "sinc",
-    name: "Seno cardinal",
+    name: "Sinc",
     view: 1.5,
     params: [{ key: "W", label: "W", min: 0.25, max: 12, step: 0.05, value: 3, unit: "Hz" }],
     make: ({ W }: P) => ({
@@ -140,11 +140,11 @@ export const SIGNALS: SignalDef[] = [
   },
   {
     id: "banda",
-    name: "Banda arbitraria",
+    name: "Arbitrary band",
     view: 2,
     params: [
       { key: "W", label: "W", min: 0.5, max: 12, step: 0.05, value: 4, unit: "Hz" },
-      { key: "semilla", label: "semilla", min: 1, max: 99, step: 1, value: 7 },
+      { key: "semilla", label: "seed", min: 1, max: 99, step: 1, value: 7 },
     ],
     // Suma de bultos B-spline cúbicos dentro de [-W, W]. En el tiempo, cada uno es
     // (3 A a / 2) sinc(a t)^4, modulado a ±c: forma cerrada y banda exactamente limitada.
@@ -168,7 +168,7 @@ export const SIGNALS: SignalDef[] = [
   },
   {
     id: "gauss",
-    name: "Gaussiana",
+    name: "Gaussian",
     view: 1,
     params: [{ key: "s", label: "σ", min: 0.02, max: 1, step: 0.005, value: 0.12, unit: "s" }],
     make: ({ s }: P) => ({
@@ -179,9 +179,9 @@ export const SIGNALS: SignalDef[] = [
   },
   {
     id: "pulso",
-    name: "Pulso",
+    name: "Pulse",
     view: 1.5,
-    params: [{ key: "a", label: "anchura", min: 0.05, max: 3, step: 0.01, value: 0.6, unit: "s" }],
+    params: [{ key: "a", label: "width", min: 0.05, max: 3, step: 0.01, value: 0.6, unit: "s" }],
     make: ({ a }: P) => ({
       f: (t) => (Math.abs(t) < a / 2 ? 1 : Math.abs(t) === a / 2 ? 0.5 : 0),
       spec: { kind: "cont", S: (nu) => Math.abs(sinc(a * nu)) },
@@ -193,9 +193,9 @@ export const SIGNALS: SignalDef[] = [
     name: "Chirp",
     view: 2,
     params: [
-      { key: "f0", label: "f inicial", min: 0, max: 15, step: 0.05, value: 1, unit: "Hz" },
-      { key: "f1", label: "f final", min: 0, max: 20, step: 0.05, value: 10, unit: "Hz" },
-      { key: "D", label: "duración", min: 0.5, max: 6, step: 0.05, value: 3, unit: "s" },
+      { key: "f0", label: "f start", min: 0, max: 15, step: 0.05, value: 1, unit: "Hz" },
+      { key: "f1", label: "f end", min: 0, max: 20, step: 0.05, value: 10, unit: "Hz" },
+      { key: "D", label: "duration", min: 0.5, max: 6, step: 0.05, value: 3, unit: "s" },
     ],
     make: ({ f0, f1, D }: P) => ({
       f: (t) => {
