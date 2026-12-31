@@ -1,29 +1,34 @@
-# muestreo
+# Nyquist–Shannon sampling theorem playground
 
-Playground del teorema de muestreo de Nyquist–Shannon, compañero de
-[`analisis-funcional/trabajo-shannon.typ`](../analisis-funcional/trabajo-shannon.typ).
+Interactive playground for the Nyquist–Shannon sampling theorem: pick a signal, change the
+sampling rate and watch the samples, the reconstruction and the periodised spectrum, with
+aliasing highlighted. Live at <https://asmilex.casa/sampling-theorem-playground/>.
+
+Companion to a course essay on the Whittaker–Shannon–Kotel'nikov theorem (MIMEC, Análisis
+Funcional y de Fourier).
 
 ```sh
 npm install
-npm run dev      # http://localhost:4321
-npm run build    # sitio estático en dist/
+npm run dev      # http://localhost:4321/sampling-theorem-playground/
+npm run build    # static site in dist/
 ```
 
-Astro sin framework de interfaz: TypeScript y Canvas 2D. Ventanas al estilo de Pulp, el
-editor de Playdate, en papel y tinta; el color se reserva para la señal (naranja) y su
-transformada (azul). Los lienzos pasan por un shader WebGL (`src/lib/dither.ts`) que cuantiza
-a esa paleta con tramado de Bayer 8×8, siguiendo
-[The Art of Dithering](https://blog.maximeheckel.com/posts/the-art-of-dithering-and-retro-shading-web/):
-lo translúcido sale tramado. Fuente: Departure Mono, instalada en el sistema.
+Astro with no UI framework: TypeScript and Canvas 2D. Pulp-style windows (Playdate's editor)
+in paper and ink; colour is reserved for the signal (orange) and its transform (blue). Canvases
+go through a WebGL shader (`src/lib/dither.ts`) that quantises to the palette with 8×8 Bayer
+dithering, after [The Art of Dithering](https://blog.maximeheckel.com/posts/the-art-of-dithering-and-retro-shading-web/).
 
-- `src/lib/palette.ts`: **la paleta**, único sitio con colores. De ahí salen las variables CSS,
-  los tramados de la interfaz, el favicon, los lienzos y las tintas del shader.
-- `src/lib/signals.ts`: atlas de señales, con su espectro exacto cuando se conoce.
-- `src/lib/dsp.ts`: FFT, espectro numérico, muestreo y reconstrucción (sinc, lineal, escalón).
-- `src/lib/plot.ts`: lienzo, escalas y ejes.
-- `src/lib/dither.ts`: shader de cuantización a la paleta con tramado de Bayer.
-- `src/lib/audio.ts`: reproducción con las frecuencias escaladas ×110.
-- `src/scripts/app.ts`: estado, dibujo e interacción. El estado se guarda en la URL.
+- `src/lib/palette.ts`: **the palette**, the only place with colours. CSS variables, UI
+  patterns, favicon, canvases and shader inks all derive from it. Light and dark themes.
+- `src/lib/signals.ts`: signal atlas, with exact spectra when known.
+- `src/lib/dsp.ts`: FFT, numerical spectrum, sampling and reconstruction (sinc, linear, hold).
+- `src/lib/plot.ts`: canvas, scales and axes.
+- `src/lib/dither.ts`: palette quantisation with Bayer dithering.
+- `src/lib/audio.ts`: playback with frequencies scaled ×110.
+- `src/scripts/app.ts`: state, drawing and interaction. State lives in the URL.
 
-Atajos: ← → cambian f_s (con ⇧, más rápido); espacio, barrido; rueda, zoom en cada panel;
-los tiradores ±f_s/2 del espectro se arrastran; la manivela duplica f_s en cada vuelta.
+Shortcuts: ← → change f_s (faster with ⇧); space, sweep; wheel, zoom in each panel; drag the
+±f_s/2 handles in the spectrum; the crank doubles f_s per turn.
+
+Font: [Departure Mono](https://departuremono.com/) by Helena Zhang, SIL Open Font License
+(`public/fonts/DepartureMono-LICENSE.txt`).

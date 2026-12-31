@@ -1,8 +1,12 @@
-/* Departure Mono, instalada en el sistema (brew: font-departure-mono; nix: departure-mono).
+/* Departure Mono (OFL; licencia en public/fonts): la instalada en el sistema si existe; si no, la del sitio.
    Es una fuente de píxel: nítida a 11 px y múltiplos (22, 33), y con un solo peso. */
 @font-face {
   font-family: "Departure Mono";
-  src: local("Departure Mono"), local("DepartureMono-Regular");
+  src:
+    local("Departure Mono"),
+    local("DepartureMono-Regular"),
+    url("../assets/fonts/DepartureMono-Regular.woff2") format("woff2");
+  font-display: block;
 }
 
 /* Ventanas al estilo de Pulp (el editor de Playdate), en papel y tinta. El color se reserva
