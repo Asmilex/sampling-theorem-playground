@@ -6,10 +6,27 @@ import "../styles/global.css";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 8h2V3h2v10h2V6h2v4h2V5h2v6h2' fill='none' stroke='%23d23a2f' stroke-width='1.6'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 8h2V3h2v10h2V6h2v4h2V5h2v6h2' fill='none' stroke='%23312f28' stroke-width='1.6'/></svg>" />
     <title>The Nyquist–Shannon Theorem</title>
   </head>
   <body>
+    <!-- Pantalla de 1 bit en la GPU: luminancia, umbral y los dos tonos de la LCD de Playdate. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <filter id="onebit" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
+        <feColorMatrix type="matrix" values="0.333 0.333 0.333 0 0  0.333 0.333 0.333 0 0  0.333 0.333 0.333 0 0  0 0 0 1 0" />
+        <feComponentTransfer>
+          <feFuncR type="discrete" tableValues="0 1" />
+          <feFuncG type="discrete" tableValues="0 1" />
+          <feFuncB type="discrete" tableValues="0 1" />
+        </feComponentTransfer>
+        <feComponentTransfer>
+          <feFuncR type="table" tableValues="0.1922 0.6941" />
+          <feFuncG type="table" tableValues="0.1843 0.6824" />
+          <feFuncB type="table" tableValues="0.1569 0.6549" />
+        </feComponentTransfer>
+      </filter>
+    </svg>
+
     <div class="app">
       <header class="top">
         <div class="brand">The Nyquist–Shannon Theorem</div>
@@ -17,19 +34,22 @@ import "../styles/global.css";
         <div class="chip" id="chip"></div>
       </header>
 
-      <nav class="atlas" id="atlas"></nav>
+      <nav class="atlas win">
+        <div class="title"><span>signals</span></div>
+        <div class="atlas-list" id="atlas"></div>
+      </nav>
 
       <main class="stage">
-        <section class="panel">
-          <div class="bar">
+        <section class="panel win">
+          <div class="title">
             <span class="tag">f(t)</span>
             <div class="toggles" id="layers"></div>
             <div class="seg" id="method"></div>
           </div>
           <canvas id="cv-time"></canvas>
         </section>
-        <section class="panel">
-          <div class="bar">
+        <section class="panel win">
+          <div class="title">
             <span class="tag">|F(ν)|</span>
             <div class="toggles" id="flayers"></div>
           </div>
@@ -38,28 +58,39 @@ import "../styles/global.css";
       </main>
 
       <aside class="side">
-        <div class="block fs">
-          <div class="big">
-            <span class="sym">fs</span>
-            <output id="fs-out"></output>
-            <span class="unit">Hz</span>
-          </div>
-          <input type="range" id="fs" min="0" max="1000" step="1" />
-          <div class="row">
-            <button id="snap" title="fs = 2W">2W</button>
-            <button id="half" title="fs ÷ 2">÷2</button>
-            <button id="dbl" title="fs × 2">×2</button>
-            <button id="sweep" class="icon" title="sweep">
-              <svg viewBox="0 0 16 16"><path d="M3 2.5v11l10-5.5z" /></svg>
-            </button>
+        <div class="win fs">
+          <div class="title"><span>sampling rate</span></div>
+          <div class="body">
+            <div class="fs-top">
+              <div class="big">
+                <output id="fs-out"></output>
+                <span class="unit">Hz</span>
+              </div>
+              <canvas id="crank" title="crank: one turn doubles fs"></canvas>
+            </div>
+            <input type="range" id="fs" min="0" max="1000" step="1" />
+            <div class="row">
+              <button id="snap" title="fs = 2W">2W</button>
+              <button id="half" title="fs ÷ 2">÷2</button>
+              <button id="dbl" title="fs × 2">×2</button>
+              <button id="sweep" class="icon" title="sweep">
+                <svg viewBox="0 0 16 16"><path d="M4 2h2v12H4zM6 4h2v8H6zM8 6h2v4H8zM10 7h2v2h-2z" /></svg>
+              </button>
+            </div>
           </div>
         </div>
 
-        <div class="block" id="params"></div>
+        <div class="win">
+          <div class="title"><span id="params-title">params</span></div>
+          <div class="body" id="params"></div>
+        </div>
 
-        <div class="block audio">
-          <button id="play-orig" title="original"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" /></svg> f</button>
-          <button id="play-rec" title="reconstruction"><svg viewBox="0 0 16 16"><path d="M4 2.5v11l9-5.5z" /></svg> rec</button>
+        <div class="win">
+          <div class="title"><span>listen</span></div>
+          <div class="body audio">
+            <button id="play-orig" title="original"><svg viewBox="0 0 16 16"><path d="M4 2h2v12H4zM6 4h2v8H6zM8 6h2v4H8zM10 7h2v2h-2z" /></svg> f</button>
+            <button id="play-rec" title="reconstruction"><svg viewBox="0 0 16 16"><path d="M4 2h2v12H4zM6 4h2v8H6zM8 6h2v4H8zM10 7h2v2h-2z" /></svg> rec</button>
+          </div>
         </div>
       </aside>
     </div>

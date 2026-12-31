@@ -1,6 +1,6 @@
 import { SIGNALS, EXPR_SIGNAL, DEFAULT_EXPR, compileExpr, type SignalDef, type Spectrum, type Built } from "../lib/signals";
 import { numericSpectrum, spectrumExtent, takeSamples, reconstruct, K_SINC, type Method } from "../lib/dsp";
-import { Plot, C, FONT, fmt } from "../lib/plot";
+import { Plot, C, FONT, DITHER, oneBit, fmt } from "../lib/plot";
 import { play } from "../lib/audio";
 
 const ALL: SignalDef[] = [...SIGNALS, EXPR_SIGNAL];
@@ -56,6 +56,40 @@ const pt = new Plot($<HTMLCanvasElement>("cv-time"));
 const pf = new Plot($<HTMLCanvasElement>("cv-freq"));
 pf.pad.t = 26;
 
+// Estilos de 1 bit. Tiempo: f continua, reconstrucción discontinua, muestras como
+// cuadrados con halo, átomos sinc punteados, error tramado al 25 %.
+// Frecuencia: copia central tramada al 50 %, copias al 25 %, aliasing en tinta sólida,
+// y lo que queda fuera de la banda, «apagado» con un tramado de papel.
+const PAT: Record<string, CanvasPattern> = {};
+function pat(c: CanvasRenderingContext2D, key: keyof typeof DITHER, paper = false) {
+  const k = key + (paper ? "-p" : "");
+  if (!PAT[k]) {
+    const rows = DITHER[key];
+    const cv = document.createElement("canvas");
+    cv.width = rows[0].length;
+    cv.height = rows.length;
+    const g = cv.getContext("2d")!;
+    g.fillStyle = paper ? C.paper : C.ink;
+    rows.forEach((r, y) => [...r].forEach((ch, x) => ch === "#" && g.fillRect(x, y, 1, 1)));
+    PAT[k] = c.createPattern(cv, "repeat")!;
+  }
+  return PAT[k];
+}
+
+/** Cuadrado relleno con un halo de papel, para que destaque sobre cualquier fondo. */
+function marker(c: CanvasRenderingContext2D, x: number, y: number, r: number, hollow = false) {
+  const X = Math.round(x);
+  const Y = Math.round(y);
+  c.fillStyle = C.paper;
+  c.fillRect(X - r - 1, Y - r - 1, 2 * r + 2, 2 * r + 2);
+  c.fillStyle = C.ink;
+  c.fillRect(X - r, Y - r, 2 * r, 2 * r);
+  if (hollow && r > 1) {
+    c.fillStyle = C.paper;
+    c.fillRect(X - r + 1, Y - r + 1, 2 * r - 2, 2 * r - 2);
+  }
+}
+
 function drawTime() {
   const p = pt;
   const c = p.ctx;
@@ -105,7 +139,7 @@ function drawTime() {
     for (let i = 0; i <= N; i++) (i ? c.lineTo : c.moveTo).call(c, p.X(ts[i]), p.Y(ys[i]));
     for (let i = N; i >= 0; i--) c.lineTo(p.X(ts[i]), p.Y(rs[i]));
     c.closePath();
-    c.fillStyle = "rgba(210,58,47,0.16)";
+    c.fillStyle = pat(c, "d50");
     c.fill();
   }
 
@@ -114,8 +148,9 @@ function drawTime() {
   const count = nB - nA + 1;
 
   if (state.layers.atoms && state.method === "sinc" && count <= 160) {
-    c.strokeStyle = "rgba(142,107,191,0.45)";
-    c.lineWidth = 1;
+    c.strokeStyle = C.ink;
+    c.lineWidth = 1.2;
+    c.setLineDash([1, 2]);
     const span = 8 / fs;
     for (let n = nA; n <= nB; n++) {
       const v = S.v[n - S.n0];
@@ -133,45 +168,48 @@ function drawTime() {
       }
       c.stroke();
     }
+    c.setLineDash([]);
   }
 
   if (state.layers.orig) {
     p.path(ts, ys);
-    c.strokeStyle = C.blue;
-    c.lineWidth = state.layers.recon ? 1.4 : 1.8;
+    c.strokeStyle = C.ink;
+    c.lineWidth = 2;
     c.stroke();
   }
 
   if (state.layers.recon) {
     p.path(ts, rs);
-    c.strokeStyle = C.orange;
-    c.lineWidth = 2;
-    c.setLineDash(state.layers.orig ? [6, 4] : []);
+    // Halo de papel para separarla de f donde se cruzan.
+    if (state.layers.orig) {
+      c.strokeStyle = C.paper;
+      c.lineWidth = 5;
+      c.setLineDash([8, 6]);
+      c.stroke();
+    }
+    c.strokeStyle = C.ink;
+    c.lineWidth = state.layers.orig ? 2.5 : 2;
+    c.setLineDash(state.layers.orig ? [8, 6] : []);
     c.stroke();
     c.setLineDash([]);
   }
 
   if (state.layers.samples && count > 0) {
-    const y0 = p.Y(0);
+    const y0 = Math.round(p.Y(0));
     const dense = count > 260;
-    c.strokeStyle = C.red;
-    c.fillStyle = C.red;
-    c.lineWidth = 1.2;
     for (let n = nA; n <= nB; n++) {
       const v = S.v[n - S.n0];
-      const x = p.X(n / fs);
+      const x = Math.round(p.X(n / fs));
       const y = p.Y(v);
       if (!dense) {
-        c.beginPath();
-        c.moveTo(x, y0);
-        c.lineTo(x, y);
-        c.stroke();
+        c.fillStyle = C.ink;
+        c.fillRect(x, Math.min(y0, Math.round(y)), 1, Math.abs(Math.round(y) - y0));
       }
-      const r = dense ? 1.5 : 3;
-      c.fillRect(Math.round(x - r), Math.round(y - r), 2 * r, 2 * r);
+      marker(c, x, y, dense ? 1 : 3);
     }
   }
   c.restore();
+  p.flush();
 }
 
 function drawFreq() {
@@ -182,14 +220,14 @@ function drawFreq() {
   if (p.w === 0) return;
   p.domain(-fv, fv, 0, 1.12);
 
-  const xa = p.X(-fs / 2);
-  const xb = p.X(fs / 2);
-
-  // Banda de Nyquist [-fs/2, fs/2].
+  const xa = Math.round(p.X(-fs / 2));
+  const xb = Math.round(p.X(fs / 2));
+  // Fuera de la banda de Nyquist, fondo de puntos; dentro, papel limpio.
   c.save();
   p.clipPlot();
-  c.fillStyle = C.band;
-  c.fillRect(xa, p.top - 6, xb - xa, p.bottom - p.top + 6);
+  c.fillStyle = pat(c, "d12");
+  c.fillRect(p.left, p.top - 6, xa - p.left, p.bottom - p.top + 6);
+  c.fillRect(xb, p.top - 6, p.right - xb, p.bottom - p.top + 6);
   c.restore();
   p.grid({ xUnit: "Hz" });
 
@@ -224,21 +262,27 @@ function drawFreq() {
     if (state.flayers.copies) {
       for (const y of copies) {
         p.area(nus, y);
-        c.fillStyle = "rgba(142,107,191,0.14)";
+        c.fillStyle = C.paper;
         c.fill();
+        c.fillStyle = pat(c, "hatch");
+        c.fill();
+      }
+      c.strokeStyle = C.ink;
+      c.lineWidth = 1.2;
+      for (const y of copies) {
         p.path(nus, y);
-        c.strokeStyle = "rgba(142,107,191,0.6)";
-        c.lineWidth = 1;
         c.stroke();
       }
     }
     const y0 = copy(0);
     p.area(nus, y0);
-    c.fillStyle = "rgba(31,111,178,0.26)";
+    c.fillStyle = C.paper;
+    c.fill();
+    c.fillStyle = pat(c, "d50");
     c.fill();
     p.path(nus, y0);
-    c.strokeStyle = C.blue;
-    c.lineWidth = 1.6;
+    c.strokeStyle = C.ink;
+    c.lineWidth = 2;
     c.stroke();
 
     if (state.flayers.alias) {
@@ -248,28 +292,25 @@ function drawFreq() {
       c.clip();
       for (const y of copies) {
         p.area(nus, y);
-        c.fillStyle = "rgba(210,58,47,0.42)";
+        c.fillStyle = C.ink;
         c.fill();
-        p.path(nus, y);
-        c.strokeStyle = C.red;
-        c.lineWidth = 1.2;
-        c.stroke();
       }
       c.restore();
     }
   } else {
-    const yBase = p.Y(0);
-    const stem = (nu: number, a: number, color: string, w = 2) => {
-      const x = p.X(nu);
-      const y = p.Y(a);
-      c.strokeStyle = color;
-      c.fillStyle = color;
-      c.lineWidth = w;
-      c.beginPath();
-      c.moveTo(x, yBase);
-      c.lineTo(x, y);
-      c.stroke();
-      c.fillRect(Math.round(x - 3), Math.round(y - 3), 6, 6);
+    const yBase = Math.round(p.Y(0));
+    const stem = (nu: number, a: number, kind: "main" | "lost" | "copy" | "alias") => {
+      const x = Math.round(p.X(nu));
+      const y = Math.round(p.Y(a));
+      c.fillStyle = C.ink;
+      if (kind === "main" || kind === "alias") {
+        const w = kind === "alias" ? 4 : 2;
+        c.fillRect(x - w / 2, y, w, yBase - y);
+        marker(c, x, y, kind === "alias" ? 5 : 4);
+      } else {
+        for (let yy = y; yy < yBase; yy += 3) c.fillRect(x, yy, 1, 1);
+        marker(c, x, y, 3, true);
+      }
     };
     for (const l of spec.lines) {
       const a = tr(l.a / ext.max);
@@ -277,22 +318,14 @@ function drawFreq() {
         for (let k = kmin; k <= kmax; k++) {
           const nu = sgn * l.f + k * fs;
           if (Math.abs(nu) > fv) continue;
-          if (k === 0) {
-            stem(nu, a, inBand(nu) ? C.blue : "rgba(31,111,178,0.35)");
-          } else if (inBand(nu) && state.flayers.alias) {
-            stem(nu, a, C.red);
-          } else if (state.flayers.copies) {
-            stem(nu, a, "rgba(142,107,191,0.55)", 1.4);
-          }
+          if (k === 0) stem(nu, a, inBand(nu) ? "main" : "lost");
+          else if (inBand(nu) && state.flayers.alias) stem(nu, a, "alias");
+          else if (state.flayers.copies) stem(nu, a, "copy");
         }
       }
     }
   }
 
-  // Fuera de la banda: lo que el filtro paso bajo descarta.
-  c.fillStyle = "rgba(255,255,255,0.45)";
-  c.fillRect(p.left, p.top - 6, xa - p.left, p.bottom - p.top + 6);
-  c.fillRect(xb, p.top - 6, p.right - xb, p.bottom - p.top + 6);
   c.restore();
 
   // Marcas: ±W y ±fs/2 con tiradores.
@@ -300,35 +333,24 @@ function drawFreq() {
   c.font = FONT;
   c.textAlign = "center";
   c.textBaseline = "bottom";
+  c.fillStyle = C.ink;
   if (built.band !== null) {
-    c.strokeStyle = C.blue;
-    c.fillStyle = C.blue;
-    c.setLineDash([3, 3]);
-    c.lineWidth = 1;
     for (const s of [-1, 1]) {
-      const x = Math.round(p.X(s * built.band)) + 0.5;
+      const x = Math.round(p.X(s * built.band));
       if (x < p.left || x > p.right) continue;
-      c.beginPath();
-      c.moveTo(x, p.top);
-      c.lineTo(x, p.bottom);
-      c.stroke();
+      for (let y = p.top; y < p.bottom; y += 4) c.fillRect(x, y, 1, 2);
     }
-    c.setLineDash([]);
   }
   for (const [s, x] of [[-1, xa], [1, xb]] as const) {
     if (x < p.left - 1 || x > p.right + 1) continue;
-    c.strokeStyle = C.red;
-    c.lineWidth = 1.4;
-    c.beginPath();
-    c.moveTo(x, p.top - 4);
-    c.lineTo(x, p.bottom);
-    c.stroke();
-    c.fillStyle = C.red;
+    c.fillRect(x - 1, p.top - 4, 2, p.bottom - p.top + 4);
     const r = hoverHandle === s ? 6 : 4;
-    c.fillRect(Math.round(x - r), Math.round(p.top - 4 - r), 2 * r, 2 * r);
+    marker(c, x, p.top - 4, r);
+    c.fillStyle = C.ink;
     c.fillText(s < 0 ? "−fs/2" : "fs/2", x, p.top - 13);
   }
   c.restore();
+  p.flush();
 }
 
 // ── UI ──
@@ -355,6 +377,7 @@ function updateReadouts() {
     chip.textContent = ok ? "fs ≥ 2W" : "aliasing";
   }
   fsOut.textContent = fmt(state.fs, state.fs < 10 ? 2 : 1);
+  drawCrank();
   fsIn.value = String(Math.round(fsToSlider(state.fs)));
   fsIn.style.setProperty("--p", `${(+fsIn.value / 10).toFixed(1)}%`);
 }
@@ -385,31 +408,30 @@ function drawThumb(def: SignalDef) {
   const cv = thumbs.get(def.id)!;
   const r = cv.getBoundingClientRect();
   if (r.width === 0) return;
-  const dpr = window.devicePixelRatio || 1;
-  cv.width = Math.round(r.width * dpr);
-  cv.height = Math.round(r.height * dpr);
-  const c = cv.getContext("2d")!;
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = Math.round(r.width);
+  const Hh = Math.round(r.height);
+  cv.width = W;
+  cv.height = Hh;
+  const c = cv.getContext("2d", { willReadFrequently: true })!;
+  c.fillStyle = C.paper;
+  c.fillRect(0, 0, W, Hh);
   let f: (t: number) => number;
   if (def.id === state.sig) f = built.f;
   else if (def.id === "expr") f = compileExpr(state.expr) ?? (() => 0);
   else f = def.make(state.params[def.id]).f;
-  const n = Math.round(r.width);
-  const ys = Array.from({ length: n + 1 }, (_, i) => f(-def.view + (2 * def.view * i) / n));
+  const ys = Array.from({ length: W + 1 }, (_, i) => f(-def.view + (2 * def.view * i) / W));
   const lo = Math.min(...ys, 0);
   const hi = Math.max(...ys, 0);
-  const sy = (v: number) => r.height - 2 - ((v - lo) / (hi - lo || 1)) * (r.height - 4);
-  c.strokeStyle = C.axis;
-  c.lineWidth = 1;
-  c.beginPath();
-  c.moveTo(0, Math.round(sy(0)) + 0.5);
-  c.lineTo(r.width, Math.round(sy(0)) + 0.5);
-  c.stroke();
-  c.strokeStyle = def.id === state.sig ? C.blue : C.ink;
-  c.lineWidth = 1.3;
+  const sy = (v: number) => Hh - 3 - ((v - lo) / (hi - lo || 1)) * (Hh - 6);
+  c.fillStyle = C.ink;
+  for (let x = 0; x < W; x += 3) c.fillRect(x, Math.round(sy(0)), 1, 1);
+  c.strokeStyle = C.ink;
+  c.lineWidth = 1.5;
   c.beginPath();
   ys.forEach((v, i) => (i ? c.lineTo(i, sy(v)) : c.moveTo(i, sy(v))));
   c.stroke();
+  // Seleccionada: en negativo, como la selección de Pulp.
+  oneBit(c, def.id === state.sig);
 }
 
 function badgeFor(def: SignalDef) {
@@ -454,6 +476,7 @@ function sliderFill(inp: HTMLInputElement) {
 function buildParams() {
   const def = current();
   paramsEl.innerHTML = "";
+  $("params-title").textContent = def.id === "expr" ? "f(t) =" : def.name.toLowerCase();
   if (def.id === "expr") {
     const ta = document.createElement("textarea");
     ta.spellcheck = false;
@@ -569,6 +592,76 @@ $("snap").onclick = () => setFs(2 * bandEff());
 $("half").onclick = () => setFs(state.fs / 2);
 $("dbl").onclick = () => setFs(state.fs * 2);
 
+// Manivela: el ángulo es log2(fs) · 2π, así que una vuelta completa duplica fs.
+const crank = $<HTMLCanvasElement>("crank");
+function drawCrank() {
+  const r = crank.getBoundingClientRect();
+  if (r.width === 0) return;
+  const S = Math.round(r.width);
+  crank.width = S;
+  crank.height = S;
+  const c = crank.getContext("2d", { willReadFrequently: true })!;
+  c.fillStyle = C.paper;
+  c.fillRect(0, 0, S, S);
+  const m = S / 2;
+  const R = S / 2 - 3;
+  // Disco con borde grueso y marcas cada octavo de vuelta.
+  c.fillStyle = C.ink;
+  c.beginPath();
+  c.arc(m, m, R, 0, 2 * Math.PI);
+  c.fill();
+  c.fillStyle = C.paper;
+  c.beginPath();
+  c.arc(m, m, R - 2, 0, 2 * Math.PI);
+  c.fill();
+  c.fillStyle = C.ink;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    c.fillRect(Math.round(m + (R - 6) * Math.cos(a)) - 1, Math.round(m + (R - 6) * Math.sin(a)) - 1, 2, 2);
+  }
+  const ang = Math.log2(state.fs) * 2 * Math.PI - Math.PI / 2;
+  const kx = m + (R - 12) * Math.cos(ang);
+  const ky = m + (R - 12) * Math.sin(ang);
+  c.strokeStyle = C.ink;
+  c.lineWidth = 4;
+  c.beginPath();
+  c.moveTo(m, m);
+  c.lineTo(kx, ky);
+  c.stroke();
+  c.fillRect(Math.round(m) - 4, Math.round(m) - 4, 8, 8);
+  c.fillRect(Math.round(kx) - 6, Math.round(ky) - 6, 12, 12);
+  c.fillStyle = C.paper;
+  c.fillRect(Math.round(kx) - 3, Math.round(ky) - 3, 6, 6);
+  oneBit(c);
+}
+let crankLast: number | null = null;
+const crankAngle = (e: PointerEvent) => {
+  const r = crank.getBoundingClientRect();
+  return Math.atan2(e.clientY - r.top - r.height / 2, e.clientX - r.left - r.width / 2);
+};
+crank.addEventListener("pointerdown", (e) => {
+  crankLast = crankAngle(e);
+  crank.setPointerCapture(e.pointerId);
+});
+crank.addEventListener("pointermove", (e) => {
+  if (crankLast === null) return;
+  const a = crankAngle(e);
+  let d = a - crankLast;
+  if (d > Math.PI) d -= 2 * Math.PI;
+  if (d < -Math.PI) d += 2 * Math.PI;
+  crankLast = a;
+  setFs(state.fs * 2 ** (d / (2 * Math.PI)));
+});
+crank.addEventListener("pointerup", () => (crankLast = null));
+crank.addEventListener(
+  "wheel",
+  (e) => {
+    e.preventDefault();
+    setFs(state.fs * 2 ** (-e.deltaY / 1200));
+  },
+  { passive: false },
+);
+
 // Barrido de fs alrededor de 2W.
 const sweepBtn = $("sweep");
 let sweeping = false;
@@ -587,7 +680,7 @@ function toggleSweep() {
   sweepBtn.classList.toggle("active", sweeping);
   sweepBtn.innerHTML = sweeping
     ? '<svg viewBox="0 0 16 16"><path d="M4 3h3v10H4zM9 3h3v10H9z"/></svg>'
-    : '<svg viewBox="0 0 16 16"><path d="M3 2.5v11l10-5.5z"/></svg>';
+    : '<svg viewBox="0 0 16 16"><path d="M4 2h2v12H4zM6 4h2v8H6zM8 6h2v4H8zM10 7h2v2h-2z"/></svg>';
   if (sweeping) {
     sweepBase = 2 * bandEff();
     sweepT0 = performance.now();

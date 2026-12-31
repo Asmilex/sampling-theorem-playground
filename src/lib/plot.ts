@@ -1,17 +1,64 @@
 // Lienzo con escalas lineales y ejes discretos. Sin dependencias.
 
+// Pantalla de 1 bit, como la de Playdate: se dibuja en negro sobre blanco y al final
+// cada píxel se umbraliza y se pinta con uno de los dos tonos de la LCD.
+export const LCD = { dark: [49, 47, 40], light: [177, 174, 167] } as const;
+
 export const C = {
-  ink: "#1c1b19",
-  mute: "#8a877f",
-  grid: "#ebe8e1",
-  axis: "#c9c5bb",
-  blue: "#1f6fb2",
-  red: "#d23a2f",
-  orange: "#e8891c",
-  lilac: "#8e6bbf",
-  green: "#2e8b57",
-  band: "#eef3f9",
+  ink: "#000",
+  paper: "#fff",
+  mute: "#000",
+  grid: "#000",
+  axis: "#000",
+  blue: "#000",
+  red: "#000",
+  orange: "#000",
+  lilac: "#000",
+  green: "#000",
+  band: "#000",
 };
+
+/** Patrones de tramado: '#' es tinta y '.' es papel. */
+export const DITHER = {
+  d12: ["#...", "....", "..#.", "...."],
+  d25: ["#.", ".."],
+  d50: ["#.", ".#"],
+  d50b: [".#", "#."],
+  d75: ["##", "#."],
+  hatch: ["#...", ".#..", "..#.", "...#"],
+  vline: ["#.", "#."],
+} as const;
+
+export function pattern(ctx: CanvasRenderingContext2D, rows: readonly string[]) {
+  const cv = document.createElement("canvas");
+  cv.width = rows[0].length;
+  cv.height = rows.length;
+  const c = cv.getContext("2d")!;
+  rows.forEach((r, y) => [...r].forEach((ch, x) => ch === "#" && c.fillRect(x, y, 1, 1)));
+  return ctx.createPattern(cv, "repeat")!;
+}
+
+// Colores empaquetados en RGBA little-endian (0xAABBGGRR) para escribir un píxel de una vez.
+const pack = ([r, g, b]: readonly number[]) => (0xff << 24) | (b << 16) | (g << 8) | r;
+const DARK = pack(LCD.dark) >>> 0;
+const LIGHT = pack(LCD.light) >>> 0;
+
+/** Umbraliza el lienzo a dos tonos. invert: tinta clara sobre fondo oscuro. */
+export function oneBit(ctx: CanvasRenderingContext2D, invert = false) {
+  const { width, height } = ctx.canvas;
+  if (!width || !height) return;
+  const img = ctx.getImageData(0, 0, width, height);
+  const px = new Uint32Array(img.data.buffer);
+  const ink = invert ? LIGHT : DARK;
+  const paper = invert ? DARK : LIGHT;
+  for (let i = 0; i < px.length; i++) {
+    const v = px[i];
+    // Píxel opaco y más oscuro que el gris medio (suma de canales < 384) = tinta.
+    const sum = (v & 0xff) + ((v >>> 8) & 0xff) + ((v >>> 16) & 0xff);
+    px[i] = v >>> 24 > 127 && sum < 384 ? ink : paper;
+  }
+  ctx.putImageData(img, 0, 0);
+}
 
 export const FONT = '11px "Departure Mono", ui-monospace, monospace';
 
@@ -49,12 +96,10 @@ export class Plot {
 
   resize() {
     const r = this.canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    this.w = r.width;
-    this.h = r.height;
-    this.canvas.width = Math.round(r.width * dpr);
-    this.canvas.height = Math.round(r.height * dpr);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.w = Math.round(r.width);
+    this.h = Math.round(r.height);
+    this.canvas.width = this.w;
+    this.canvas.height = this.h;
   }
 
   domain(x0: number, x1: number, y0: number, y1: number) {
@@ -71,8 +116,12 @@ export class Plot {
   invX = (px: number) => this.x0 + ((px - this.left) / (this.right - this.left)) * (this.x1 - this.x0);
 
   clear() {
-    this.ctx.clearRect(0, 0, this.w, this.h);
+    this.ctx.fillStyle = C.paper;
+    this.ctx.fillRect(0, 0, this.w, this.h);
   }
+
+  /** La conversión a 1 bit la hace el filtro CSS #onebit, en la GPU. */
+  flush() {}
 
   clipPlot() {
     const c = this.ctx;
@@ -89,6 +138,7 @@ export class Plot {
     const xt = niceTicks(this.x0, this.x1, Math.max(4, Math.floor((this.right - this.left) / 80)));
     c.strokeStyle = C.grid;
     c.fillStyle = C.mute;
+    c.setLineDash([1, 3]);
     c.textAlign = "center";
     c.textBaseline = "top";
     const unitW = opts.xUnit ? c.measureText(opts.xUnit).width + 14 : 0;
@@ -101,7 +151,7 @@ export class Plot {
       const label = fmt(v);
       // Sin etiqueta si pisaría la unidad, al final del eje.
       if (x + c.measureText(label).width / 2 > this.right - unitW) continue;
-      c.fillText(label, x, this.bottom + 6);
+      c.fillText(label, Math.round(x), this.bottom + 6);
     }
     if (opts.xUnit) {
       c.textAlign = "right";
@@ -117,15 +167,17 @@ export class Plot {
         c.moveTo(this.left, y);
         c.lineTo(this.right, y);
         c.stroke();
-        c.fillText(fmt(v), this.left - 8, y);
+        c.fillText(fmt(v), this.left - 8, Math.round(y));
       }
     }
+    c.setLineDash([]);
     // Eje horizontal en y = 0 (o en el borde inferior).
     const y0 = this.y0 <= 0 && this.y1 >= 0 ? Math.round(this.Y(0)) + 0.5 : Math.round(this.bottom) + 0.5;
     c.strokeStyle = C.axis;
+    c.lineWidth = 2;
     c.beginPath();
-    c.moveTo(this.left, y0);
-    c.lineTo(this.right, y0);
+    c.moveTo(this.left, Math.round(y0));
+    c.lineTo(this.right, Math.round(y0));
     c.stroke();
     c.restore();
   }
