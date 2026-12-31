@@ -5,17 +5,17 @@
   src: local("Departure Mono"), local("DepartureMono-Regular");
 }
 
-/* Estética Playdate / Pulp: cuerpo amarillo, pantalla de 1 bit con sus dos tonos,
-   ventanas con barra de título invertida, selección en negativo y tramados. */
+/* Ventanas al estilo de Pulp (el editor de Playdate), en papel y tinta. El color se reserva
+   para la señal (naranja) y su transformada (azul, el complementario). */
 :root {
-  --yellow: #ffc833;
-  --yellow-dk: #e8a800;
-  --ink: #312f28;
-  --paper: #b1aea7;
+  --bg: #e4e1d9;
+  --ink: #1c1b18;
+  --paper: #f2f0ea;
+  --f: #ff5b14;
+  --F: #1f5cff;
   --mono: "Departure Mono", ui-monospace, monospace;
-  /* Tramado al 50 % en tinta, como textura de 1 bit. */
-  --d50: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%23312f28'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23312f28'/%3E%3C/svg%3E");
-  --d25: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%23312f28'/%3E%3C/svg%3E");
+  --d25: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='2' height='2' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%231c1b18'/%3E%3C/svg%3E");
+  --d12: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='1' height='1' fill='%231c1b18'/%3E%3Crect x='2' y='2' width='1' height='1' fill='%231c1b18'/%3E%3C/svg%3E");
 }
 
 * { box-sizing: border-box; }
@@ -23,7 +23,7 @@
 html, body {
   margin: 0;
   height: 100%;
-  background: var(--yellow);
+  background: var(--bg);
   color: var(--ink);
   font: 11px/1.5 var(--mono);
   font-synthesis: none;
@@ -150,11 +150,17 @@ canvas { image-rendering: pixelated; }
   min-width: 0;
   min-height: 0;
 }
-.panel canvas {
-  filter: url(#onebit);
+/* El lienzo mide un número entero de píxeles (lo fija Plot.resize): si el navegador lo
+   reescalara aunque fuera medio píxel, el tramado de Bayer se desfasaría. */
+.plot {
+  position: relative;
   flex: 1;
-  width: 100%;
   min-height: 0;
+}
+.plot canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
   touch-action: none;
 }
 .tag { min-width: 44px; }
@@ -175,7 +181,7 @@ canvas { image-rendering: pixelated; }
   height: 9px;
   border: 1px solid var(--paper);
 }
-.toggles button.on i { background: var(--paper); }
+.toggles button.on i { background: var(--c, var(--paper)); border-color: var(--c, var(--paper)); }
 .toggles button:hover { background: var(--paper) var(--d50); color: var(--ink); }
 .toggles button:hover i { border-color: var(--ink); }
 
@@ -288,6 +294,14 @@ input[type="range"]::-moz-range-thumb {
   background: var(--paper);
   border: 2px solid var(--ink);
 }
+
+#fs::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--f) var(--p, 50%), transparent var(--p, 50%)), var(--d25);
+}
+#fs::-moz-range-progress { background: var(--f); }
+.fs output { color: var(--ink); }
+.chip.alias { background: var(--F); border-color: var(--F); color: var(--paper); }
+@keyframes blink { 50% { background: var(--paper); color: var(--F); } }
 
 @media (max-width: 900px) {
   .app {

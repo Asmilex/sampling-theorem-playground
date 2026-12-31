@@ -6,27 +6,10 @@ import "../styles/global.css";
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 8h2V3h2v10h2V6h2v4h2V5h2v6h2' fill='none' stroke='%23312f28' stroke-width='1.6'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M1 8h2V3h2v10h2V6h2v4h2V5h2v6h2' fill='none' stroke='%23ff5b14' stroke-width='1.6'/></svg>" />
     <title>The Nyquist–Shannon Theorem</title>
   </head>
   <body>
-    <!-- Pantalla de 1 bit en la GPU: luminancia, umbral y los dos tonos de la LCD de Playdate. -->
-    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-      <filter id="onebit" color-interpolation-filters="sRGB" x="0" y="0" width="100%" height="100%">
-        <feColorMatrix type="matrix" values="0.333 0.333 0.333 0 0  0.333 0.333 0.333 0 0  0.333 0.333 0.333 0 0  0 0 0 1 0" />
-        <feComponentTransfer>
-          <feFuncR type="discrete" tableValues="0 1" />
-          <feFuncG type="discrete" tableValues="0 1" />
-          <feFuncB type="discrete" tableValues="0 1" />
-        </feComponentTransfer>
-        <feComponentTransfer>
-          <feFuncR type="table" tableValues="0.1922 0.6941" />
-          <feFuncG type="table" tableValues="0.1843 0.6824" />
-          <feFuncB type="table" tableValues="0.1569 0.6549" />
-        </feComponentTransfer>
-      </filter>
-    </svg>
-
     <div class="app">
       <header class="top">
         <div class="brand">The Nyquist–Shannon Theorem</div>
@@ -46,14 +29,14 @@ import "../styles/global.css";
             <div class="toggles" id="layers"></div>
             <div class="seg" id="method"></div>
           </div>
-          <canvas id="cv-time"></canvas>
+          <div class="plot"><canvas id="cv-time"></canvas></div>
         </section>
         <section class="panel win">
           <div class="title">
             <span class="tag">|F(ν)|</span>
             <div class="toggles" id="flayers"></div>
           </div>
-          <canvas id="cv-freq"></canvas>
+          <div class="plot"><canvas id="cv-freq"></canvas></div>
         </section>
       </main>
 

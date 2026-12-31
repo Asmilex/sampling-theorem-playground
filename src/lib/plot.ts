@@ -1,22 +1,29 @@
 // Lienzo con escalas lineales y ejes discretos. Sin dependencias.
 
-// Pantalla de 1 bit, como la de Playdate: se dibuja en negro sobre blanco y al final
-// cada píxel se umbraliza y se pinta con uno de los dos tonos de la LCD.
-export const LCD = { dark: [49, 47, 40], light: [177, 174, 167] } as const;
+import { dither } from "./dither";
+
+// Paleta de cuatro tintas. Todo es papel o tinta salvo la señal (naranja) y su transformada
+// (azul, el complementario). El shader de dither.ts cuantiza cada lienzo a esta paleta.
+export const PALETTE = {
+  paper: "#f2f0ea",
+  ink: "#1c1b18",
+  f: "#ff5b14",
+  F: "#1f5cff",
+} as const;
 
 export const C = {
-  ink: "#000",
-  paper: "#fff",
-  mute: "#000",
-  grid: "#000",
-  axis: "#000",
-  blue: "#000",
-  red: "#000",
-  orange: "#000",
-  lilac: "#000",
-  green: "#000",
-  band: "#000",
+  ink: PALETTE.ink,
+  paper: PALETTE.paper,
+  f: PALETTE.f,
+  F: PALETTE.F,
+  mute: PALETTE.ink,
+  grid: "rgba(28,27,24,0.45)",
+  axis: PALETTE.ink,
 };
+
+/** Color con transparencia: el shader lo convierte en tramado de esa densidad. */
+export const alpha = (hex: string, a: number) =>
+  `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",")},${a})`;
 
 /** Patrones de tramado: '#' es tinta y '.' es papel. */
 export const DITHER = {
@@ -36,28 +43,6 @@ export function pattern(ctx: CanvasRenderingContext2D, rows: readonly string[]) 
   const c = cv.getContext("2d")!;
   rows.forEach((r, y) => [...r].forEach((ch, x) => ch === "#" && c.fillRect(x, y, 1, 1)));
   return ctx.createPattern(cv, "repeat")!;
-}
-
-// Colores empaquetados en RGBA little-endian (0xAABBGGRR) para escribir un píxel de una vez.
-const pack = ([r, g, b]: readonly number[]) => (0xff << 24) | (b << 16) | (g << 8) | r;
-const DARK = pack(LCD.dark) >>> 0;
-const LIGHT = pack(LCD.light) >>> 0;
-
-/** Umbraliza el lienzo a dos tonos. invert: tinta clara sobre fondo oscuro. */
-export function oneBit(ctx: CanvasRenderingContext2D, invert = false) {
-  const { width, height } = ctx.canvas;
-  if (!width || !height) return;
-  const img = ctx.getImageData(0, 0, width, height);
-  const px = new Uint32Array(img.data.buffer);
-  const ink = invert ? LIGHT : DARK;
-  const paper = invert ? DARK : LIGHT;
-  for (let i = 0; i < px.length; i++) {
-    const v = px[i];
-    // Píxel opaco y más oscuro que el gris medio (suma de canales < 384) = tinta.
-    const sum = (v & 0xff) + ((v >>> 8) & 0xff) + ((v >>> 16) & 0xff);
-    px[i] = v >>> 24 > 127 && sum < 384 ? ink : paper;
-  }
-  ctx.putImageData(img, 0, 0);
 }
 
 export const FONT = '11px "Departure Mono", ui-monospace, monospace';
@@ -94,12 +79,21 @@ export class Plot {
     this.ctx = canvas.getContext("2d")!;
   }
 
+  /** Ajusta el lienzo al contenedor, redondeando a píxeles enteros. */
   resize() {
-    const r = this.canvas.getBoundingClientRect();
-    this.w = Math.round(r.width);
-    this.h = Math.round(r.height);
+    const r = this.canvas.parentElement!.getBoundingClientRect();
+    this.w = Math.floor(r.width);
+    this.h = Math.floor(r.height);
     this.canvas.width = this.w;
     this.canvas.height = this.h;
+    this.canvas.style.width = `${this.w}px`;
+    this.canvas.style.height = `${this.h}px`;
+    // Si el contenedor cae en medio píxel, se compensa para que cada píxel del lienzo
+    // coincida con uno de la pantalla y el tramado no se remuestree.
+    const dpr = window.devicePixelRatio || 1;
+    const snap = (v: number) => Math.round(v * dpr) / dpr - v;
+    this.canvas.style.left = `${snap(r.left)}px`;
+    this.canvas.style.top = `${snap(r.top)}px`;
   }
 
   domain(x0: number, x1: number, y0: number, y1: number) {
@@ -120,8 +114,10 @@ export class Plot {
     this.ctx.fillRect(0, 0, this.w, this.h);
   }
 
-  /** La conversión a 1 bit la hace el filtro CSS #onebit, en la GPU. */
-  flush() {}
+  /** Cuantiza el fotograma a la paleta con tramado de Bayer. */
+  flush() {
+    dither(this.canvas);
+  }
 
   clipPlot() {
     const c = this.ctx;

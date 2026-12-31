@@ -1,6 +1,6 @@
 import { SIGNALS, EXPR_SIGNAL, DEFAULT_EXPR, compileExpr, type SignalDef, type Spectrum, type Built } from "../lib/signals";
 import { numericSpectrum, spectrumExtent, takeSamples, reconstruct, K_SINC, type Method } from "../lib/dsp";
-import { Plot, C, FONT, DITHER, oneBit, fmt } from "../lib/plot";
+import { Plot, C, FONT, alpha, fmt } from "../lib/plot";
 import { play } from "../lib/audio";
 
 const ALL: SignalDef[] = [...SIGNALS, EXPR_SIGNAL];
@@ -56,36 +56,21 @@ const pt = new Plot($<HTMLCanvasElement>("cv-time"));
 const pf = new Plot($<HTMLCanvasElement>("cv-freq"));
 pf.pad.t = 26;
 
-// Estilos de 1 bit. Tiempo: f continua, reconstrucción discontinua, muestras como
-// cuadrados con halo, átomos sinc punteados, error tramado al 25 %.
-// Frecuencia: copia central tramada al 50 %, copias al 25 %, aliasing en tinta sólida,
-// y lo que queda fuera de la banda, «apagado» con un tramado de papel.
-const PAT: Record<string, CanvasPattern> = {};
-function pat(c: CanvasRenderingContext2D, key: keyof typeof DITHER, paper = false) {
-  const k = key + (paper ? "-p" : "");
-  if (!PAT[k]) {
-    const rows = DITHER[key];
-    const cv = document.createElement("canvas");
-    cv.width = rows[0].length;
-    cv.height = rows.length;
-    const g = cv.getContext("2d")!;
-    g.fillStyle = paper ? C.paper : C.ink;
-    rows.forEach((r, y) => [...r].forEach((ch, x) => ch === "#" && g.fillRect(x, y, 1, 1)));
-    PAT[k] = c.createPattern(cv, "repeat")!;
-  }
-  return PAT[k];
-}
-
+// Color solo para la señal (naranja) y su transformada (azul). Lo translúcido sale tramado
+// del shader (dither.ts). Tiempo: f naranja, muestras naranjas con borde de tinta,
+// reconstrucción de tinta discontinua, átomos sinc punteados, error naranja tramado.
+// Frecuencia: copia central azul tramada, copias azul claro, aliasing azul sólido,
+// fuera de la banda de Nyquist un tramado de tinta muy suave.
 /** Cuadrado relleno con un halo de papel, para que destaque sobre cualquier fondo. */
-function marker(c: CanvasRenderingContext2D, x: number, y: number, r: number, hollow = false) {
+function marker(c: CanvasRenderingContext2D, x: number, y: number, r: number, fill: string = C.ink, hollow = false) {
   const X = Math.round(x);
   const Y = Math.round(y);
   c.fillStyle = C.paper;
   c.fillRect(X - r - 1, Y - r - 1, 2 * r + 2, 2 * r + 2);
   c.fillStyle = C.ink;
   c.fillRect(X - r, Y - r, 2 * r, 2 * r);
-  if (hollow && r > 1) {
-    c.fillStyle = C.paper;
+  if (r > 1) {
+    c.fillStyle = hollow ? C.paper : fill;
     c.fillRect(X - r + 1, Y - r + 1, 2 * r - 2, 2 * r - 2);
   }
 }
@@ -139,7 +124,7 @@ function drawTime() {
     for (let i = 0; i <= N; i++) (i ? c.lineTo : c.moveTo).call(c, p.X(ts[i]), p.Y(ys[i]));
     for (let i = N; i >= 0; i--) c.lineTo(p.X(ts[i]), p.Y(rs[i]));
     c.closePath();
-    c.fillStyle = pat(c, "d50");
+    c.fillStyle = alpha(C.f, 0.35);
     c.fill();
   }
 
@@ -171,27 +156,22 @@ function drawTime() {
     c.setLineDash([]);
   }
 
-  if (state.layers.orig) {
-    p.path(ts, ys);
-    c.strokeStyle = C.ink;
-    c.lineWidth = 2;
-    c.stroke();
-  }
-
   if (state.layers.recon) {
     p.path(ts, rs);
     // Halo de papel para separarla de f donde se cruzan.
-    if (state.layers.orig) {
-      c.strokeStyle = C.paper;
-      c.lineWidth = 5;
-      c.setLineDash([8, 6]);
-      c.stroke();
-    }
     c.strokeStyle = C.ink;
     c.lineWidth = state.layers.orig ? 2.5 : 2;
     c.setLineDash(state.layers.orig ? [8, 6] : []);
     c.stroke();
     c.setLineDash([]);
+  }
+
+  // f encima de la reconstrucción: donde coinciden manda el naranja; donde no, asoma la tinta.
+  if (state.layers.orig) {
+    p.path(ts, ys);
+    c.strokeStyle = C.f;
+    c.lineWidth = 2.5;
+    c.stroke();
   }
 
   if (state.layers.samples && count > 0) {
@@ -205,7 +185,7 @@ function drawTime() {
         c.fillStyle = C.ink;
         c.fillRect(x, Math.min(y0, Math.round(y)), 1, Math.abs(Math.round(y) - y0));
       }
-      marker(c, x, y, dense ? 1 : 3);
+      marker(c, x, y, dense ? 1 : 4, C.f);
     }
   }
   c.restore();
@@ -225,7 +205,7 @@ function drawFreq() {
   // Fuera de la banda de Nyquist, fondo de puntos; dentro, papel limpio.
   c.save();
   p.clipPlot();
-  c.fillStyle = pat(c, "d12");
+  c.fillStyle = alpha(C.ink, 0.05);
   c.fillRect(p.left, p.top - 6, xa - p.left, p.bottom - p.top + 6);
   c.fillRect(xb, p.top - 6, p.right - xb, p.bottom - p.top + 6);
   c.restore();
@@ -264,11 +244,11 @@ function drawFreq() {
         p.area(nus, y);
         c.fillStyle = C.paper;
         c.fill();
-        c.fillStyle = pat(c, "hatch");
+        c.fillStyle = alpha(C.F, 0.28);
         c.fill();
       }
-      c.strokeStyle = C.ink;
-      c.lineWidth = 1.2;
+      c.strokeStyle = alpha(C.F, 0.6);
+      c.lineWidth = 1.5;
       for (const y of copies) {
         p.path(nus, y);
         c.stroke();
@@ -278,11 +258,11 @@ function drawFreq() {
     p.area(nus, y0);
     c.fillStyle = C.paper;
     c.fill();
-    c.fillStyle = pat(c, "d50");
+    c.fillStyle = alpha(C.F, 0.55);
     c.fill();
     p.path(nus, y0);
-    c.strokeStyle = C.ink;
-    c.lineWidth = 2;
+    c.strokeStyle = C.F;
+    c.lineWidth = 2.5;
     c.stroke();
 
     if (state.flayers.alias) {
@@ -292,7 +272,7 @@ function drawFreq() {
       c.clip();
       for (const y of copies) {
         p.area(nus, y);
-        c.fillStyle = C.ink;
+        c.fillStyle = C.F;
         c.fill();
       }
       c.restore();
@@ -302,14 +282,15 @@ function drawFreq() {
     const stem = (nu: number, a: number, kind: "main" | "lost" | "copy" | "alias") => {
       const x = Math.round(p.X(nu));
       const y = Math.round(p.Y(a));
-      c.fillStyle = C.ink;
       if (kind === "main" || kind === "alias") {
         const w = kind === "alias" ? 4 : 2;
+        c.fillStyle = C.F;
         c.fillRect(x - w / 2, y, w, yBase - y);
-        marker(c, x, y, kind === "alias" ? 5 : 4);
+        marker(c, x, y, kind === "alias" ? 5 : 4, C.F);
       } else {
-        for (let yy = y; yy < yBase; yy += 3) c.fillRect(x, yy, 1, 1);
-        marker(c, x, y, 3, true);
+        c.fillStyle = alpha(C.F, kind === "lost" ? 0.5 : 0.35);
+        c.fillRect(x - 1, y, 2, yBase - y);
+        marker(c, x, y, 3, C.F, true);
       }
     };
     for (const l of spec.lines) {
@@ -333,7 +314,7 @@ function drawFreq() {
   c.font = FONT;
   c.textAlign = "center";
   c.textBaseline = "bottom";
-  c.fillStyle = C.ink;
+  c.fillStyle = C.F;
   if (built.band !== null) {
     for (const s of [-1, 1]) {
       const x = Math.round(p.X(s * built.band));
@@ -341,11 +322,13 @@ function drawFreq() {
       for (let y = p.top; y < p.bottom; y += 4) c.fillRect(x, y, 1, 2);
     }
   }
+  c.fillStyle = C.ink;
   for (const [s, x] of [[-1, xa], [1, xb]] as const) {
     if (x < p.left - 1 || x > p.right + 1) continue;
+    c.fillStyle = C.ink;
     c.fillRect(x - 1, p.top - 4, 2, p.bottom - p.top + 4);
     const r = hoverHandle === s ? 6 : 4;
-    marker(c, x, p.top - 4, r);
+    marker(c, x, p.top - 4, r, C.ink);
     c.fillStyle = C.ink;
     c.fillText(s < 0 ? "−fs/2" : "fs/2", x, p.top - 13);
   }
@@ -412,26 +395,25 @@ function drawThumb(def: SignalDef) {
   const Hh = Math.round(r.height);
   cv.width = W;
   cv.height = Hh;
-  const c = cv.getContext("2d", { willReadFrequently: true })!;
-  c.fillStyle = C.paper;
+  const c = cv.getContext("2d")!;
+  const on = def.id === state.sig;
+  c.fillStyle = on ? C.ink : C.paper;
   c.fillRect(0, 0, W, Hh);
   let f: (t: number) => number;
-  if (def.id === state.sig) f = built.f;
+  if (on) f = built.f;
   else if (def.id === "expr") f = compileExpr(state.expr) ?? (() => 0);
   else f = def.make(state.params[def.id]).f;
   const ys = Array.from({ length: W + 1 }, (_, i) => f(-def.view + (2 * def.view * i) / W));
   const lo = Math.min(...ys, 0);
   const hi = Math.max(...ys, 0);
   const sy = (v: number) => Hh - 3 - ((v - lo) / (hi - lo || 1)) * (Hh - 6);
-  c.fillStyle = C.ink;
+  c.fillStyle = on ? C.paper : C.ink;
   for (let x = 0; x < W; x += 3) c.fillRect(x, Math.round(sy(0)), 1, 1);
-  c.strokeStyle = C.ink;
+  c.strokeStyle = on ? C.f : C.ink;
   c.lineWidth = 1.5;
   c.beginPath();
   ys.forEach((v, i) => (i ? c.lineTo(i, sy(v)) : c.moveTo(i, sy(v))));
   c.stroke();
-  // Seleccionada: en negativo, como la selección de Pulp.
-  oneBit(c, def.id === state.sig);
 }
 
 function badgeFor(def: SignalDef) {
@@ -558,16 +540,16 @@ function buildToggles(el: HTMLElement, layers: Record<string, boolean>, defs: [s
 
 const initToggles = () => {
 buildToggles($("layers"), state.layers, [
-  ["orig", "f", C.blue],
-  ["samples", "f(n/fs)", C.red],
-  ["recon", "rec", C.orange],
-  ["atoms", "sinc", C.lilac],
-  ["error", "f − rec", "rgba(210,58,47,0.5)"],
+  ["orig", "f", C.f],
+  ["samples", "f(n/fs)", C.f],
+  ["recon", "rec", C.paper],
+  ["atoms", "sinc", C.paper],
+  ["error", "f − rec", C.f],
 ]);
 buildToggles($("flayers"), state.flayers, [
-  ["copies", "copies", C.lilac],
-  ["alias", "aliasing", C.red],
-  ["log", "dB", C.ink],
+  ["copies", "copies", C.F],
+  ["alias", "aliasing", C.F],
+  ["log", "dB", C.paper],
 ]);
 };
 
@@ -600,7 +582,7 @@ function drawCrank() {
   const S = Math.round(r.width);
   crank.width = S;
   crank.height = S;
-  const c = crank.getContext("2d", { willReadFrequently: true })!;
+  const c = crank.getContext("2d")!;
   c.fillStyle = C.paper;
   c.fillRect(0, 0, S, S);
   const m = S / 2;
@@ -632,7 +614,6 @@ function drawCrank() {
   c.fillRect(Math.round(kx) - 6, Math.round(ky) - 6, 12, 12);
   c.fillStyle = C.paper;
   c.fillRect(Math.round(kx) - 3, Math.round(ky) - 3, 6, 6);
-  oneBit(c);
 }
 let crankLast: number | null = null;
 const crankAngle = (e: PointerEvent) => {
@@ -826,5 +807,5 @@ const ro = new ResizeObserver(() => {
   refreshAtlas(true);
   invalidate();
 });
-ro.observe(pt.canvas);
-ro.observe(pf.canvas);
+ro.observe(pt.canvas.parentElement!);
+ro.observe(pf.canvas.parentElement!);

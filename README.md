@@ -9,10 +9,12 @@ npm run dev      # http://localhost:4321
 npm run build    # sitio estático en dist/
 ```
 
-Astro sin framework de interfaz: TypeScript y Canvas 2D. Estética de Playdate y de su
-editor Pulp: cuerpo amarillo, pantalla de 1 bit con los dos tonos de la LCD (el filtro SVG
-`#onebit` umbraliza los lienzos en la GPU) y tramados en lugar de colores. Fuente:
-Departure Mono, instalada en el sistema.
+Astro sin framework de interfaz: TypeScript y Canvas 2D. Ventanas al estilo de Pulp, el
+editor de Playdate, en papel y tinta; el color se reserva para la señal (naranja) y su
+transformada (azul). Los lienzos pasan por un shader WebGL (`src/lib/dither.ts`) que cuantiza
+a esa paleta con tramado de Bayer 8×8, siguiendo
+[The Art of Dithering](https://blog.maximeheckel.com/posts/the-art-of-dithering-and-retro-shading-web/):
+lo translúcido sale tramado. Fuente: Departure Mono, instalada en el sistema.
 
 - `src/lib/signals.ts`: atlas de señales, con su espectro exacto cuando se conoce.
 - `src/lib/dsp.ts`: FFT, espectro numérico, muestreo y reconstrucción (sinc, lineal, escalón).
