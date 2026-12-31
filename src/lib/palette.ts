@@ -5,18 +5,34 @@
 // Formato: hexadecimal, #rgb o #rrggbb. Las tres tintas (ink, f, F) deben distinguirse
 // bien entre sí y del papel: el shader asigna cada píxel a la que mejor lo explica.
 
-export const PALETTE = {
-  /** Fondo de la página, fuera de las ventanas. */
-  bg: "#e4e1d9",
-  /** Fondo de ventanas y lienzos. */
-  paper: "#f2f0ea",
-  /** Texto, bordes, ejes y todo lo que no es la señal ni su transformada. */
-  ink: "#1c1b18",
-  /** La señal f(t). */
-  f: "#ff5b14",
-  /** Su transformada F(ν). */
-  F: "#1f5cff",
+const THEMES = {
+  /** Papel y tinta, como el editor Pulp. */
+  light: {
+    /** Fondo de la página, fuera de las ventanas. */
+    bg: "#e4e1d9",
+    /** Fondo de ventanas y lienzos. */
+    paper: "#f2f0ea",
+    /** Texto, bordes, ejes y todo lo que no es la señal ni su transformada. */
+    ink: "#1c1b18",
+    /** La señal f(t). */
+    f: "#ff5b14",
+    /** Su transformada F(ν). */
+    F: "#1f5cff",
+  },
+  /** Invertido: pantalla oscura, como un analizador de espectro antiguo. */
+  dark: {
+    bg: "#2b2a26",
+    paper: "#11110f",
+    ink: "#e6e3d8",
+    f: "#ff6a26",
+    F: "#4d8dff",
+  },
 } as const;
+
+/** Tema activo: cámbialo aquí. */
+const ACTIVE: keyof typeof THEMES = "dark";
+
+export const PALETTE = THEMES[ACTIVE];
 
 export type Tone = keyof typeof PALETTE;
 
