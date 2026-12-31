@@ -36,6 +36,32 @@ export const fmt = (v: number, d = 2) => {
   return s.includes(".") ? s.replace(/\.?0+$/, "") : s;
 };
 
+/**
+ * Texto en coordenadas enteras, con alineación izquierda y línea base alfabética: Departure
+ * Mono es una fuente de píxel y, si un glifo cae en medio píxel, el suavizado lo emborrona y
+ * el shader de tramado lo parte.
+ */
+export function pixelText(
+  c: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  align: "left" | "center" | "right" = "left",
+  base: "top" | "middle" | "bottom" = "top",
+) {
+  const m = c.measureText(text);
+  const w = Math.round(m.width);
+  const asc = Math.round(m.fontBoundingBoxAscent ?? 9);
+  const desc = Math.round(m.fontBoundingBoxDescent ?? 2);
+  const left = align === "left" ? x : align === "center" ? x - w / 2 : x - w;
+  const top = base === "top" ? y : base === "middle" ? y - (asc + desc) / 2 : y - asc - desc;
+  c.save();
+  c.textAlign = "left";
+  c.textBaseline = "alphabetic";
+  c.fillText(text, Math.round(left), Math.round(top) + asc);
+  c.restore();
+}
+
 export class Plot {
   ctx: CanvasRenderingContext2D;
   w = 0;
@@ -118,11 +144,11 @@ export class Plot {
       const label = fmt(v);
       // Sin etiqueta si pisaría la unidad, al final del eje.
       if (x + c.measureText(label).width / 2 > this.right - unitW) continue;
-      c.fillText(label, Math.round(x), this.bottom + 6);
+      pixelText(c, label, x, this.bottom + 6, "center");
     }
     if (opts.xUnit) {
       c.textAlign = "right";
-      c.fillText(opts.xUnit, this.right, this.bottom + 6 + 0);
+      pixelText(c, opts.xUnit, this.right, this.bottom + 6, "right");
     }
     if (opts.yTicks) {
       const yt = niceTicks(this.y0, this.y1, Math.max(3, Math.floor((this.bottom - this.top) / 50)));
@@ -134,7 +160,7 @@ export class Plot {
         c.moveTo(this.left, y);
         c.lineTo(this.right, y);
         c.stroke();
-        c.fillText(fmt(v), this.left - 8, Math.round(y));
+        pixelText(c, fmt(v), this.left - 8, y, "right", "middle");
       }
     }
     c.setLineDash([]);

@@ -100,7 +100,40 @@ export function takeSamples(f: (t: number) => number, fs: number, t0: number, t1
 }
 
 /** Número de vecinos a cada lado en la serie cardinal truncada. */
-export const K_SINC = 256;
+export const K_SINC = 64;
+/** Parámetro de la ventana de Kaiser: β = 9 deja el error de truncamiento por debajo de −90 dB. */
+const BETA = 9;
+
+// Bessel modificada de orden 0, por su serie.
+function besselI0(x: number) {
+  let sum = 1;
+  let term = 1;
+  for (let k = 1; k < 40; k++) {
+    term *= (x / (2 * k)) ** 2;
+    sum += term;
+    if (term < 1e-12 * sum) break;
+  }
+  return sum;
+}
+
+// Ventana de Kaiser tabulada en [0, K]: w(x) = I0(β √(1 − (x/K)²)) / I0(β).
+// Cortar la serie sinc de golpe deja pasar parte de las copias del espectro (tonos espurios
+// a unos −35 dB); suavizar el corte con la ventana los baja por debajo de −90 dB.
+const windows = new Map<number, Float64Array>();
+const RES = 64;
+function kaiser(K: number) {
+  let w = windows.get(K);
+  if (!w) {
+    w = new Float64Array(K * RES + 2);
+    const i0b = besselI0(BETA);
+    for (let i = 0; i < w.length; i++) {
+      const x = Math.min(1, i / (K * RES));
+      w[i] = besselI0(BETA * Math.sqrt(1 - x * x)) / i0b;
+    }
+    windows.set(K, w);
+  }
+  return w;
+}
 
 export function reconstruct(s: Samples, method: Method, t: number, K = K_SINC): number {
   const u = t * s.fs;
@@ -114,14 +147,20 @@ export function reconstruct(s: Samples, method: Method, t: number, K = K_SINC): 
     const r = u - n;
     return at(n) * (1 - r) + at(n + 1) * r;
   }
-  // sin(π(u − n)) = (−1)^n sin(πu): un solo seno por punto.
+  // Serie cardinal con ventana de Kaiser. sin(π(u − n)) = (−1)^n sin(πu): un solo seno por punto.
   const m = Math.round(u);
   if (Math.abs(u - m) < 1e-9) return at(m);
+  const w = kaiser(K);
   const lo = Math.max(m - K, s.n0);
   const hi = Math.min(m + K, s.n0 + s.v.length - 1);
   let acc = 0;
   for (let n = lo; n <= hi; n++) {
-    const term = s.v[n - s.n0] / (u - n);
+    const x = u - n;
+    const ax = Math.abs(x) * RES;
+    const j = Math.floor(ax);
+    if (j >= K * RES) continue;
+    const win = w[j] + (w[j + 1] - w[j]) * (ax - j);
+    const term = (s.v[n - s.n0] / x) * win;
     acc += n & 1 ? -term : term;
   }
   return (Math.sin(Math.PI * u) / Math.PI) * acc;

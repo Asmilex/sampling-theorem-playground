@@ -1,4 +1,4 @@
-import { reconstruct, takeSamples, type Method } from "./dsp";
+import { reconstruct, takeSamples, K_SINC, type Method } from "./dsp";
 
 /** Factor de escala: 1 Hz de la señal suena a SCALE Hz. */
 export const SCALE = 110;
@@ -17,7 +17,7 @@ function render(f: (t: number) => number, fs: number | null, method: Method): Fl
   if (fs === null) {
     for (let i = 0; i < n; i++) out[i] = f(tAt(i));
   } else {
-    const K = 48;
+    const K = K_SINC;
     const s = takeSamples(f, fs, t0 - K / fs, t0 + T + K / fs);
     for (let i = 0; i < n; i++) out[i] = reconstruct(s, method, tAt(i), K);
   }

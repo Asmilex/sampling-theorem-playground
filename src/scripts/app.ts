@@ -1,6 +1,6 @@
 import { SIGNALS, EXPR_SIGNAL, DEFAULT_EXPR, compileExpr, type SignalDef, type Spectrum, type Built } from "../lib/signals";
 import { numericSpectrum, spectrumExtent, takeSamples, reconstruct, K_SINC, type Method } from "../lib/dsp";
-import { Plot, C, FONT, alpha, fmt } from "../lib/plot";
+import { Plot, C, FONT, alpha, fmt, pixelText } from "../lib/plot";
 import { play } from "../lib/audio";
 
 const ALL: SignalDef[] = [...SIGNALS, EXPR_SIGNAL];
@@ -330,7 +330,7 @@ function drawFreq() {
     const r = hoverHandle === s ? 6 : 4;
     marker(c, x, p.top - 4, r, C.ink);
     c.fillStyle = C.ink;
-    c.fillText(s < 0 ? "−fs/2" : "fs/2", x, p.top - 13);
+    pixelText(c, s < 0 ? "−fs/2" : "fs/2", x, p.top - 13, "center", "bottom");
   }
   c.restore();
   p.flush();
