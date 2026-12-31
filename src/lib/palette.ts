@@ -15,9 +15,9 @@ const THEMES = {
     /** Texto, bordes, ejes y todo lo que no es la señal ni su transformada. */
     ink: "#1c1b18",
     /** La señal f(t). */
-    f: "#ff5b14",
+    f: "#f48b2f",
     /** Su transformada F(ν). */
-    F: "#1f5cff",
+    F: "#507ddd",
   },
   /** Invertido: pantalla oscura, como un analizador de espectro antiguo. */
   dark: {
