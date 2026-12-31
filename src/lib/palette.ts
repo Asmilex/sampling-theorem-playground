@@ -30,7 +30,7 @@ const THEMES = {
 } as const;
 
 /** Tema activo: cámbialo aquí. */
-const ACTIVE: keyof typeof THEMES = "dark";
+const ACTIVE: keyof typeof THEMES = "light";
 
 export const PALETTE = THEMES[ACTIVE];
 
